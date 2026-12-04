@@ -10,13 +10,15 @@ import { EcoImage } from "@/components/illustrations/EcoImage";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { getLoginSchema } from "@/lib/auth/validation";
 import { createSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { backendFetch, isExpressBackendConfigured, setAuthToken } from "@/lib/api/backendClient";
 
 const ENABLE_PHONE_OTP = process.env.NEXT_PUBLIC_ENABLE_PHONE_OTP === "true";
 
 export default function LoginPage() {
   const { lang, t } = useLanguage();
   const router = useRouter();
-  const hasDb = isSupabaseConfigured();
+  const hasExpress = isExpressBackendConfigured();
+  const hasDb = hasExpress || isSupabaseConfigured();
 
   const [authTab, setAuthTab] = useState<"email" | "phone">("email");
   const [email, setEmail] = useState("aria.rahman@ecocycle.com.bd");
@@ -44,6 +46,28 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
+      if (hasExpress) {
+        const res = await backendFetch<{ token: string; user: { role: string } }>(
+          "/api/auth/login",
+          {
+            method: "POST",
+            body: JSON.stringify({
+              email: parsed.data.email,
+              password: parsed.data.password,
+            }),
+          }
+        );
+        setAuthToken(res.token);
+        const dest =
+          res.user.role === "admin"
+            ? "/admin"
+            : res.user.role === "recycler"
+              ? "/recycler"
+              : "/customer";
+        router.push(dest);
+        return;
+      }
+
       const supabase = createSupabaseBrowserClient();
       if (!supabase) throw new Error("Supabase unavailable");
       const { error: authErr } = await supabase.auth.signInWithPassword({
@@ -55,11 +79,13 @@ export default function LoginPage() {
       } else {
         router.push("/customer");
       }
-    } catch {
+    } catch (err) {
       setError(
-        lang === "bn"
-          ? "লগইন করা যায়নি। আবার চেষ্টা করুন।"
-          : "Unable to sign in. Please try again."
+        err instanceof Error && err.message
+          ? err.message
+          : lang === "bn"
+            ? "লগইন করা যায়নি। আবার চেষ্টা করুন।"
+            : "Unable to sign in. Please try again."
       );
     } finally {
       setLoading(false);

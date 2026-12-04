@@ -9,11 +9,13 @@ import { DemoDataBadge } from "@/components/ui/DemoDataBadge";
 import { useLanguage } from "@/components/providers/LanguageProvider";
 import { getRegisterSchema } from "@/lib/auth/validation";
 import { createSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { backendFetch, isExpressBackendConfigured, setAuthToken } from "@/lib/api/backendClient";
 
 export default function RegisterPage() {
   const { lang, t } = useLanguage();
   const router = useRouter();
-  const hasDb = isSupabaseConfigured();
+  const hasExpress = isExpressBackendConfigured();
+  const hasDb = hasExpress || isSupabaseConfigured();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -38,6 +40,20 @@ export default function RegisterPage() {
 
     setLoading(true);
     try {
+      if (hasExpress) {
+        const res = await backendFetch<{ token: string }>("/api/auth/register", {
+          method: "POST",
+          body: JSON.stringify({
+            fullName: parsed.data.fullName,
+            email: parsed.data.email,
+            password: parsed.data.password,
+          }),
+        });
+        setAuthToken(res.token);
+        router.push("/onboarding");
+        return;
+      }
+
       const supabase = createSupabaseBrowserClient();
       if (!supabase) throw new Error("Supabase unavailable");
       // New signups are ALWAYS assigned role 'customer' by DB trigger
@@ -53,11 +69,13 @@ export default function RegisterPage() {
       } else {
         router.push("/onboarding");
       }
-    } catch {
+    } catch (err) {
       setError(
-        lang === "bn"
-          ? "অ্যাকাউন্ট তৈরি করা যায়নি।"
-          : "Unable to create account. Please try again."
+        err instanceof Error && err.message
+          ? err.message
+          : lang === "bn"
+            ? "অ্যাকাউন্ট তৈরি করা যায়নি।"
+            : "Unable to create account. Please try again."
       );
     } finally {
       setLoading(false);
