@@ -1,4 +1,7 @@
 {
+
+ 
+
   "name": "ecocycle-ai-backend",
   "version": "1.0.0",
   "description": "EcoCycle AI Express.js + Mongoose + JWT + Gemini Vision Backend",

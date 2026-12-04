@@ -4,6 +4,8 @@
 
 ## Architecture
 
+- **Frontend (`src/`)**: Next.js 16 (App Router, TypeScript, Tailwind CSS v4, Framer Motion, Google Maps JS SDK).
+- **Backend (`backend/`)**: Express.js + TypeScript MVC REST API with **MongoDB Atlas (Mongoose)**, **JWT + bcrypt** authentication, **Multer** image upload, **Zod** validation, and **Gemini Vision AI** (`gemini-2.0-flash`) with automatic simulation fallback.
 - **Frontend (`src/`)**: Next.js 16 (App Router, TypeScript, Tailwind CSS v4, Framer Motion, MapLibre GL JS + OpenStreetMap).
 - **Backend (`backend/`)**: Express.js + TypeScript MVC REST API with **MongoDB Atlas (Mongoose)**, **JWT + bcrypt** authentication, **OpenRouteService V2** driving routes, **Multer + Cloudinary** image upload, **Zod** validation, and **Gemini Vision AI** (`gemini-2.0-flash`) with automatic simulation fallback.
 
@@ -26,6 +28,7 @@ ecocycle-ai/
 ```
 
 ## Key Features
+- **Uber-Style Google Maps Tracking** (`/customer`, `/customer/tracking`): Official `@googlemaps/js-api-loader` SDK with Light themes, Dhaka neighborhoods, live user location dot, moving recycler markers, ETA bubble, and interactive Dhaka vector fallback.
 - **Uber-Style OpenStreetMap & OpenRouteService Tracking** (`/customer`, `/customer/tracking`): MapLibre GL JS + OpenStreetMap raster tiles with backend-proxied OpenRouteService V2 driving routes, live ETA/distance, moving recycler markers, and interactive Dhaka vector fallback.
 - **AI Camera Mode** (`/customer/scanner`): Live camera / image upload scan detecting `PET Plastic` (`22 BDT/kg`), estimated weight, expected earnings, and recycle score.
 - **JWT + bcrypt Authentication** (`/auth/login`, `/auth/register`): Role-based access (`customer`, `recycler`, `admin`) where new signups always start as `customer`.
@@ -75,12 +78,15 @@ Open `http://localhost:3000`.
 3. Build Command: `pnpm install && pnpm build`
 4. Start Command: `pnpm start`
 5. Health Check Path: `/api/health`
+6. Add Environment Variables: `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN=7d`, `CORS_ORIGINS=https://your-vercel-domain.vercel.app`, `GEMINI_API_KEY`.
 6. Add Environment Variables: `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRES_IN=15m`, `JWT_REFRESH_SECRET`, `JWT_REFRESH_EXPIRES_IN=7d`, `CORS_ORIGINS=https://your-vercel-domain.vercel.app`, `OPENROUTESERVICE_API_KEY`, `GEMINI_API_KEY`, `CLOUDINARY_*`.
 
 ### Deploy Frontend to Vercel
 1. Import the repository in Vercel with Root Directory `ecocycle-ai` (or repo root if `ecocycle-ai` is the repo root).
 2. Add Environment Variables:
    - `NEXT_PUBLIC_BACKEND_URL=https://your-render-service.onrender.com`
+   - `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=your_restricted_maps_key`
 3. Deploy.
 
+> **Security Note:** Never commit `.env` or `.env.local`. Restrict your Google Maps key by HTTP referrer and to Maps JavaScript + Directions APIs only. Keep `MONGODB_URI`, `JWT_SECRET`, and `GEMINI_API_KEY` server-only.
 > **Security Note:** Never commit `.env` or `.env.local`. Keep `MONGODB_URI`, `JWT_SECRET`, `OPENROUTESERVICE_API_KEY`, `GEMINI_API_KEY`, and `CLOUDINARY_*` server-only.
