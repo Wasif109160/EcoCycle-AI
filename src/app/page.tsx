@@ -244,7 +244,7 @@ export default function LandingPage() {
               {
                 step: "02",
                 title: "Track Nearby EV Recycler",
-                desc: "Match with a verified Dhaka recycler and track live arrival on Google Maps.",
+                desc: "Match with a verified Dhaka recycler and track live arrival on OpenStreetMap.",
                 img: "electric-van" as const,
               },
               {
@@ -456,7 +456,7 @@ export default function LandingPage() {
               {[
                 "AI Powered",
                 "Uber-style Logistics",
-                "Google Maps",
+                "OpenStreetMap + ORS",
                 "Carbon Analytics",
                 "Marketplace",
                 "Apartment Subscription",

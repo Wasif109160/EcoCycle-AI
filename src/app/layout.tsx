@@ -7,7 +7,7 @@ import { LanguageProvider } from "@/components/providers/LanguageProvider";
 export const metadata: Metadata = {
   title: "EcoCycle AI — Bangladesh's Smart Recycling & Circular Economy OS",
   description:
-    "AI Camera waste recognition, Uber-style Google Maps recycler tracking, simulated bKash/Nagad payouts, and Dhaka Waste Heat Map across 64 districts.",
+    "AI Camera waste recognition, Uber-style OpenStreetMap & OpenRouteService recycler tracking, simulated bKash/Nagad payouts, and Dhaka Waste Heat Map across 64 districts.",
   keywords: [
     "EcoCycle AI",
     "Bangladesh recycling",

@@ -190,7 +190,7 @@ export const DICTIONARIES: Record<Lang, Dictionary> = {
       heroTitle1: "Turn Household Waste Into ",
       heroTitle2: "Instant bKash & Green Impact.",
       heroDesc:
-        "Scan bottles or e-waste with our AI Camera, track nearby recyclers on Google Maps like Uber, and earn instant simulated BDT payouts — built for Dhaka, Chattogram, and Bangladesh.",
+        "Scan bottles or e-waste with our AI Camera, track nearby recyclers on OpenStreetMap like Uber, and earn instant simulated BDT payouts — built for Dhaka, Chattogram, and Bangladesh.",
       tryCamera: "Try AI Camera Mode",
       openMap: "Open Dhaka Live Map",
       emergencyBtn: "45-Min Emergency Pickup",
@@ -209,7 +209,7 @@ export const DICTIONARIES: Record<Lang, Dictionary> = {
     },
     customer: {
       commandTitle: "Customer Command (Dhaka)",
-      commandSub: "Google Maps tracking, nearby recyclers & simulated bKash/Nagad payouts",
+      commandSub: "OpenStreetMap & OpenRouteService tracking, nearby recyclers & simulated bKash/Nagad payouts",
       todaysRecycling: "Today's Recycling",
       estEarnings: "Estimated Earnings",
       carbonSaved: "Carbon Saved",

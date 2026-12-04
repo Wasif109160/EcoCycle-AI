@@ -1,8 +1,13 @@
+
+
+
+
 "use client";
 
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { setOptions, importLibrary } from "@googlemaps/js-api-loader";
+import * as maplibregl from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
 import {
   Layers,
   Navigation,
@@ -20,8 +25,9 @@ import { useDemoMode } from "@/components/providers/DemoModeProvider";
 import {
   DHAKA_LOCATIONS,
   DHAKA_STREETS,
-  GOOGLE_MAPS_LIGHT_STYLE,
-} from "@/components/maps/GoogleMapsStyle";
+  OSM_RASTER_STYLE,
+} from "@/components/maps/MapLocations";
+import { fetchDrivingRoute } from "@/lib/api/routingClient";
 
 interface MapVehicle {
   id: string;
@@ -103,7 +109,7 @@ const DhakaVectorBase = memo(function DhakaVectorBase({
         <line x1="0" y1="490" x2="1000" y2="490" />
       </g>
 
-      {/* Google Maps Style Traffic Layer */}
+      {/* OpenStreetMap / Vector Traffic Layer */}
       {trafficLayer && (
         <g fill="none" strokeWidth="4" strokeLinecap="round" opacity="0.9">
           <line x1="265" y1="100" x2="310" y2="340" stroke="#10B981" />
@@ -153,106 +159,163 @@ export function LiveUberMap({
   showSearchBar?: boolean;
   onSelectMarker?: (label: string) => void;
 }) {
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const { demoMode } = useDemoMode();
   const prefersReducedMotion = useReducedMotion();
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
-  const googleMapRef = useRef<google.maps.Map | null>(null);
-  const trafficLayerRef = useRef<google.maps.TrafficLayer | null>(null);
-  const directionsRendererRef = useRef<google.maps.DirectionsRenderer | null>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const customerMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const recyclerMarkerRef = useRef<maplibregl.Marker | null>(null);
 
   const [isVisible, setIsVisible] = useState(true);
-  const [sdkLoaded, setSdkLoaded] = useState(false);
-  const [sdkError, setSdkError] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+  const [mapError, setMapError] = useState(false);
   const [trafficLayer, setTrafficLayer] = useState(true);
   const [zoom, setZoom] = useState(1);
   const [tick, setTick] = useState(0);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeLocation, setActiveLocation] = useState(DHAKA_LOCATIONS[0]);
+  const [routeEtaMins, setRouteEtaMins] = useState<number | null>(null);
+  const [routeDistanceKm, setRouteDistanceKm] = useState<number>(1.8);
   const [selectedPin, setSelectedPin] = useState<string | null>(
     mode === "tracking" || mode === "customer" ? "DHK-402" : null
   );
 
+  // Recycler starting point (Gulshan 1/2 hub)
+  const recyclerOrigin = useMemo(() => ({ lat: 23.7925, lng: 90.4078 }), []);
+
   useEffect(() => {
-    if (!apiKey || !mapContainerRef.current) return;
+    if (!mapContainerRef.current) return;
+    // Skip WebGL init in non-browser/jsdom test environments
+    if (typeof window === "undefined" || !("WebGLRenderingContext" in window)) {
+      return;
+    }
+
+    let cancelled = false;
+    let map: maplibregl.Map | null = null;
+
+    try {
+      map = new maplibregl.Map({
+        container: mapContainerRef.current,
+        style: OSM_RASTER_STYLE,
+        center: [activeLocation.lng, activeLocation.lat],
+        zoom: 13.5,
+        attributionControl: false,
+      });
+
+      map.on("load", () => {
+        if (cancelled || !map) return;
+
+        map.addSource("ors-route", {
+          type: "geojson",
+          data: {
+            type: "Feature",
+            properties: {},
+            geometry: {
+              type: "LineString",
+              coordinates: [
+                [recyclerOrigin.lng, recyclerOrigin.lat],
+                [activeLocation.lng, activeLocation.lat],
+              ],
+            },
+          },
+        });
+
+        map.addLayer({
+          id: "ors-route-line",
+          type: "line",
+          source: "ors-route",
+          layout: {
+            "line-join": "round",
+            "line-cap": "round",
+          },
+          paint: {
+            "line-color": "#0284C7",
+            "line-width": 5,
+            "line-opacity": 0.9,
+          },
+        });
+
+        const customerEl = document.createElement("div");
+        customerEl.className =
+          "w-4 h-4 rounded-full bg-sky-600 border-2 border-white shadow-md";
+        customerMarkerRef.current = new maplibregl.Marker({ element: customerEl })
+          .setLngLat([activeLocation.lng, activeLocation.lat])
+          .addTo(map);
+
+        const recyclerEl = document.createElement("div");
+        recyclerEl.className =
+          "w-7 h-7 rounded-xl bg-emerald-600 border-2 border-white shadow-md flex items-center justify-center text-white text-[10px] font-bold";
+        recyclerEl.textContent = "EV";
+        recyclerMarkerRef.current = new maplibregl.Marker({ element: recyclerEl })
+          .setLngLat([recyclerOrigin.lng, recyclerOrigin.lat])
+          .addTo(map);
+
+        mapRef.current = map;
+        setMapReady(true);
+        setMapError(false);
+      });
+
+      map.on("error", () => {
+        if (!cancelled && !mapRef.current) {
+          setMapReady(false);
+          setMapError(true);
+        }
+      });
+    } catch {
+      queueMicrotask(() => {
+        if (!cancelled) {
+          setMapReady(false);
+          setMapError(true);
+        }
+      });
+    }
+
+    return () => {
+      cancelled = true;
+      customerMarkerRef.current?.remove();
+      recyclerMarkerRef.current?.remove();
+      map?.remove();
+      mapRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Fetch OpenRouteService Directions V2 route via backend whenever destination changes
+  useEffect(() => {
     let cancelled = false;
 
-    async function initGoogleMap() {
-      try {
-        setOptions({ key: apiKey as string, v: "weekly" });
-        const { Map, TrafficLayer } = (await importLibrary("maps")) as google.maps.MapsLibrary;
-        const { DirectionsService, DirectionsRenderer } = (await importLibrary(
-          "routes"
-        )) as google.maps.RoutesLibrary;
+    async function loadRoute() {
+      const route = await fetchDrivingRoute(recyclerOrigin, {
+        lat: activeLocation.lat,
+        lng: activeLocation.lng,
+      });
+      if (cancelled) return;
 
-        if (cancelled || !mapContainerRef.current) return;
+      setRouteEtaMins(route.etaMinutes);
+      setRouteDistanceKm(route.distanceKm);
 
-        const map = new Map(mapContainerRef.current, {
-          center: { lat: 23.7511, lng: 90.3742 },
-          zoom: 14,
-          styles: GOOGLE_MAPS_LIGHT_STYLE,
-          disableDefaultUI: true,
-          gestureHandling: "greedy",
-        });
-
-        googleMapRef.current = map;
-        const traffic = new TrafficLayer();
-        traffic.setMap(map);
-        trafficLayerRef.current = traffic;
-
-        const directionsService = new DirectionsService();
-        const directionsRenderer = new DirectionsRenderer({
-          map,
-          suppressMarkers: true,
-          polylineOptions: {
-            strokeColor: "#0284C7",
-            strokeWeight: 5,
-            strokeOpacity: 0.92,
+      const map = mapRef.current;
+      if (map && map.isStyleLoaded()) {
+        const src = map.getSource("ors-route") as maplibregl.GeoJSONSource | undefined;
+        src?.setData({
+          type: "Feature",
+          properties: {},
+          geometry: {
+            type: "LineString",
+            coordinates: route.coordinates,
           },
         });
-        directionsRendererRef.current = directionsRenderer;
-
-        directionsService.route(
-          {
-            origin: { lat: 23.7925, lng: 90.4078 },
-            destination: { lat: 23.7511, lng: 90.3742 },
-            travelMode: google.maps.TravelMode.DRIVING,
-          },
-          (result, status) => {
-            if (!cancelled && status === "OK" && result) {
-              directionsRenderer.setDirections(result);
-            }
-          }
-        );
-
-        setSdkLoaded(true);
-        setSdkError(false);
-      } catch {
-        setSdkLoaded(false);
-        setSdkError(true);
+        customerMarkerRef.current?.setLngLat([activeLocation.lng, activeLocation.lat]);
+        map.flyTo({ center: [activeLocation.lng, activeLocation.lat], zoom: 13.5 });
       }
     }
 
-    initGoogleMap();
+    void loadRoute();
     return () => {
       cancelled = true;
-      trafficLayerRef.current?.setMap(null);
-      directionsRendererRef.current?.setMap(null);
     };
-  }, [apiKey]);
-
-  useEffect(() => {
-    if (trafficLayerRef.current && googleMapRef.current) {
-      trafficLayerRef.current.setMap(trafficLayer ? googleMapRef.current : null);
-    }
-  }, [trafficLayer]);
-
-  useEffect(() => {
-    if (googleMapRef.current) {
-      googleMapRef.current.panTo({ lat: activeLocation.lat, lng: activeLocation.lng });
-    }
-  }, [activeLocation]);
+  }, [activeLocation, recyclerOrigin]);
 
   useEffect(() => {
     const el = wrapperRef.current;
@@ -276,7 +339,9 @@ export function LiveUberMap({
   const progress = (tick % 100) / 100;
   const primaryX = 56 - progress * 22;
   const primaryY = 30 + Math.sin(progress * Math.PI * 0.5) * 14 + progress * 12;
-  const etaMins = demoMode ? 4 : Math.max(1, Math.round(4 - progress * 3));
+  const baseEta = routeEtaMins ?? 4;
+  const etaMins = demoMode ? 4 : Math.max(1, Math.round(baseEta - progress * Math.max(1, baseEta - 1)));
+  const distanceKm = demoMode ? 1.8 : routeDistanceKm;
 
   const vehicles: MapVehicle[] = useMemo(
     () => [
@@ -351,21 +416,25 @@ export function LiveUberMap({
 
   const handleZoomIn = useCallback(() => {
     setZoom((z) => Math.min(1.35, +(z + 0.15).toFixed(2)));
-    if (googleMapRef.current) {
-      googleMapRef.current.setZoom((googleMapRef.current.getZoom() || 14) + 1);
+    if (mapRef.current) {
+      mapRef.current.zoomIn();
     }
   }, []);
 
   const handleZoomOut = useCallback(() => {
     setZoom((z) => Math.max(0.85, +(z - 0.15).toFixed(2)));
-    if (googleMapRef.current) {
-      googleMapRef.current.setZoom((googleMapRef.current.getZoom() || 14) - 1);
+    if (mapRef.current) {
+      mapRef.current.zoomOut();
     }
   }, []);
 
   const handleRecenter = useCallback(() => {
     setZoom(1);
-    googleMapRef.current?.panTo({ lat: activeLocation.lat, lng: activeLocation.lng });
+    mapRef.current?.flyTo({
+      center: [activeLocation.lng, activeLocation.lat],
+      zoom: 13.5,
+      bearing: 0,
+    });
   }, [activeLocation]);
 
   return (
@@ -376,9 +445,9 @@ export function LiveUberMap({
         className
       )}
     >
-      {apiKey && <div ref={mapContainerRef} className="absolute inset-0 w-full h-full z-0" />}
+      <div ref={mapContainerRef} className="absolute inset-0 w-full h-full z-0" />
 
-      {!sdkLoaded && (
+      {!mapReady && (
         <motion.div
           animate={{ scale: zoom }}
           transition={{ type: "spring", stiffness: 220, damping: 28 }}
@@ -469,7 +538,7 @@ export function LiveUberMap({
                 <div className="relative flex flex-col items-center">
                   {v.id === "DHK-402" && (
                     <div className="mb-1 px-2.5 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-bold shadow-md border border-white whitespace-nowrap">
-                      ETA {v.eta} • 1.8 km
+                      ETA {v.eta} • {distanceKm} km
                     </div>
                   )}
                   <div
@@ -509,7 +578,7 @@ export function LiveUberMap({
               className="w-full bg-transparent text-xs text-slate-900 placeholder:text-slate-500 focus:outline-none"
             />
             <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-[10px] font-semibold text-emerald-800 shrink-0">
-              {sdkLoaded ? "Google SDK" : "Dhaka Map"}
+              {mapReady ? "OSM Live" : "Dhaka Map"}
             </span>
           </div>
           {filteredLocations.length > 0 && (
@@ -533,9 +602,9 @@ export function LiveUberMap({
         </div>
       )}
 
-      {sdkError && (
+      {mapError && (
         <div className="absolute top-16 left-3 z-30 glass-panel px-3 py-1.5 rounded-xl border border-amber-300 text-[11px] font-medium text-amber-900">
-          Unable to load Google Maps. Switching to offline interactive map.
+          OpenStreetMap tiles unavailable. Showing offline interactive Dhaka map.
         </div>
       )}
 
@@ -597,7 +666,7 @@ export function LiveUberMap({
               EcoCycle AI • {activeLocation.name}
             </div>
             <div className="text-xs font-bold text-slate-900">
-              ETA {etaMins} min • <span className="text-emerald-700">1.8 km</span>
+              ETA {etaMins} min • <span className="text-emerald-700">{distanceKm} km</span>
             </div>
           </div>
         </div>

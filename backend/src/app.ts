@@ -12,6 +12,7 @@ import walletRouter from "./routes/wallet.js";
 import scanRouter from "./routes/scan.js";
 import binsRouter from "./routes/bins.js";
 import uploadRouter from "./routes/upload.js";
+import routesRouter from "./routes/routes.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 
 export function createApp() {
@@ -60,6 +61,7 @@ export function createApp() {
   app.use("/api/scan", scanRouter);
   app.use("/api/bins", binsRouter);
   app.use("/api/upload", uploadRouter);
+  app.use("/api/routes", routesRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

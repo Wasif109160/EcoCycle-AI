@@ -434,7 +434,7 @@ export const AI_SCAN_PRESETS = [
 
 export const SCREEN_DIRECTORY = [
   { title: "Landing Experience", path: "/", group: "Public", desc: "3D Earth, 12M+ kg stats & Bangladesh impact" },
-  { title: "Customer Live Map", path: "/customer", group: "Customer", desc: "Google Maps Uber-style tracking & KPIs" },
+  { title: "Customer Live Map", path: "/customer", group: "Customer", desc: "OpenStreetMap & ORS live tracking & KPIs" },
   { title: "AI Camera Scanner", path: "/customer/scanner", group: "Customer", desc: "Live camera PET scan (22 BDT/kg, 98%)" },
   { title: "Request Pickup", path: "/customer/request", group: "Customer", desc: "Book pickup & AI driver matching" },
   { title: "Emergency 45m Pickup", path: "/emergency", group: "Customer", desc: "Urgent pickup within 45 minutes" },

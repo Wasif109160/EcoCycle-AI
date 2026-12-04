@@ -16,6 +16,7 @@ export const env = {
     .map((o) => o.trim())
     .filter(Boolean),
   geminiApiKey: process.env.GEMINI_API_KEY || process.env.VISION_API_KEY || "",
+  openRouteServiceApiKey: process.env.OPENROUTESERVICE_API_KEY || "",
   cloudinary: {
     cloudName: process.env.CLOUDINARY_CLOUD_NAME || "",
     apiKey: process.env.CLOUDINARY_API_KEY || "",
