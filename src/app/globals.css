@@ -1,26 +1,188 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-canvas-start: #ECFDF5;
+  --bg-canvas-mid: #E0F2FE;
+  --bg-canvas-end: #FFFFFF;
+  --emerald: #10B981;
+  --emerald-dark: #059669;
+  --teal: #14B8A6;
+  --sky: #0EA5E9;
+  --amber: #D97706;
+  --rose: #E11D48;
+  --text-heading: #0F172A;
+  --text-body: #334155;
+  --text-muted: #475569;
+  --radius-card: 24px;
+  --radius-panel: 28px;
+  --blur-card: 18px;
+  --blur-panel: 22px;
+  --duration-fast: 150ms;
+  --duration-base: 240ms;
+  --shadow-flat: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-raised: 0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 36px rgba(16, 185, 129, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --shadow-floating: 0 4px 12px rgba(15, 23, 42, 0.05), 0 20px 50px rgba(16, 185, 129, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--bg-canvas-start);
+  --color-foreground: var(--text-heading);
+  --font-sans: "Plus Jakarta Sans", "Inter", "Noto Sans Bengali", "Hind Siliguri", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", "Manrope", "Noto Sans Bengali", "Hind Siliguri", -apple-system, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background: linear-gradient(145deg, var(--bg-canvas-start) 0%, var(--bg-canvas-mid) 52%, var(--bg-canvas-end) 100%);
+  background-attachment: fixed;
+  color: var(--text-heading);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+}
+
+/* Custom Light Scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(236, 253, 245, 0.7);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.16);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(16, 185, 129, 0.55);
+}
+
+/* 3 Elevation Levels of Light Glassmorphism */
+.glass-flat {
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: var(--shadow-flat);
+  border-radius: 20px;
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.74);
+  backdrop-filter: blur(var(--blur-card)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--blur-card)) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  box-shadow: var(--shadow-raised);
+  border-radius: var(--radius-card);
+}
+
+.glass-panel {
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(var(--blur-panel)) saturate(165%);
+  -webkit-backdrop-filter: blur(var(--blur-panel)) saturate(165%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: var(--shadow-floating);
+  border-radius: var(--radius-panel);
+}
+
+.glass-card-hover {
+  transition: transform var(--duration-base) cubic-bezier(0.16, 1, 0.3, 1), border-color var(--duration-base) ease, box-shadow var(--duration-base) ease;
+}
+
+.glass-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: rgba(16, 185, 129, 0.38);
+  box-shadow: 0 16px 42px rgba(16, 185, 129, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.text-gradient-eco {
+  background: linear-gradient(135deg, #059669 0%, #0D9488 48%, #0284C7 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.bg-grid-pattern {
+  background-size: 48px 48px;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.03) 1px, transparent 1px);
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px) translateX(0px);
+  }
+  50% {
+    transform: translateY(-10px) translateX(4px);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+@keyframes scanBeam {
+  0% { top: 8%; }
+  50% { top: 88%; }
+  100% { top: 8%; }
+}
+
+.animate-float-slow {
+  animation: floatSlow 6.5s ease-in-out infinite;
+}
+
+.animate-pulse-ring {
+  animation: pulseRing 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+
+.animate-scan-beam {
+  animation: scanBeam 3s ease-in-out infinite;
+}
+
+@media (max-width: 767px) {
+  .glass-panel,
+  .glass-card {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+
+.lite-mode .glass-panel,
+.lite-mode .glass-card,
+.lite-mode .glass-flat {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: #FFFFFF !important;
+  border-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+.lite-mode .animate-float-slow,
+.lite-mode .animate-pulse-ring,
+.lite-mode .animate-scan-beam,
+.lite-mode .pastel-blob {
+  animation: none !important;
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-pulse-ring,
+  .animate-scan-beam,
+  .animate-ping,
+  .animate-pulse {
+    animation: none !important;
+  }
 }
