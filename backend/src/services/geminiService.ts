@@ -48,6 +48,25 @@ export function simulationFallback(reason: string) {
   );
 }
 
+async function fetchGeminiWithTimeout(
+  url: string,
+  body: string,
+  timeoutMs = 15000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function analyzeWasteImage(base64: string, mimeType: string) {
   if (!env.geminiApiKey) {
     return simulationFallback("GEMINI_API_KEY not configured on backend.");
@@ -60,37 +79,46 @@ export async function analyzeWasteImage(base64: string, mimeType: string) {
     env.geminiApiKey
   )}`;
 
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              { inline_data: { mime_type: mimeType, data: base64 } },
-            ],
-          },
+  const payload = JSON.stringify({
+    contents: [
+      {
+        parts: [
+          { text: prompt },
+          { inline_data: { mime_type: mimeType, data: base64 } },
         ],
-        generationConfig: { responseMimeType: "application/json" },
-      }),
-    });
-    if (!res.ok) throw new Error(`Gemini error ${res.status}`);
-    const json = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!text) throw new Error("Empty Gemini response");
+      },
+    ],
+    generationConfig: { responseMimeType: "application/json" },
+  });
 
-    const raw = JSON.parse(text);
-    const parsed = VisionSchema.safeParse(raw);
-    if (!parsed.success) {
-      return simulationFallback("Gemini returned invalid schema; using simulation fallback.");
+  const maxAttempts = 2;
+  let lastError = "Vision API error";
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetchGeminiWithTimeout(url, payload, 15000);
+      if (!res.ok) {
+        throw new Error(`Gemini error ${res.status}`);
+      }
+      const json = (await res.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      };
+      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) throw new Error("Empty Gemini response");
+
+      const raw = JSON.parse(text);
+      const parsed = VisionSchema.safeParse(raw);
+      if (!parsed.success) {
+        return simulationFallback("Gemini returned invalid schema; using simulation fallback.");
+      }
+      return computeValuation(parsed.data, "live");
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : "Vision API error";
+      if (attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 800 * attempt));
+      }
     }
-    return computeValuation(parsed.data, "live");
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : "Vision API error";
-    return simulationFallback(msg);
   }
+
+  return simulationFallback(lastError);
 }

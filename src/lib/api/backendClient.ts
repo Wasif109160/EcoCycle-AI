@@ -9,10 +9,15 @@ export function getAuthToken(): string | null {
   return localStorage.getItem("ecocycle_jwt");
 }
 
-export function setAuthToken(token: string | null): void {
+export function setAuthToken(token: string | null, refreshToken?: string | null): void {
   if (typeof window === "undefined") return;
   if (token) localStorage.setItem("ecocycle_jwt", token);
   else localStorage.removeItem("ecocycle_jwt");
+
+  if (refreshToken !== undefined) {
+    if (refreshToken) localStorage.setItem("ecocycle_refresh_jwt", refreshToken);
+    else localStorage.removeItem("ecocycle_refresh_jwt");
+  }
 }
 
 export async function backendFetch<T>(

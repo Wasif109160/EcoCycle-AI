@@ -36,6 +36,9 @@ export async function connectDB(maxRetries = 5, baseDelayMs = 2000): Promise<boo
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       await mongoose.connect(env.mongodbUri, {
+        maxPoolSize: 10,
+        minPoolSize: 2,
+        connectTimeoutMS: 10000,
         serverSelectionTimeoutMS: 8000,
         socketTimeoutMS: 45000,
       });

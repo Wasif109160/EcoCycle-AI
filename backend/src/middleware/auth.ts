@@ -19,6 +19,16 @@ export function signAuthToken(payload: AuthPayload): string {
   });
 }
 
+export function signRefreshToken(payload: AuthPayload): string {
+  return jwt.sign(payload, env.jwtRefreshSecret, {
+    expiresIn: env.jwtRefreshExpiresIn as jwt.SignOptions["expiresIn"],
+  });
+}
+
+export function verifyRefreshToken(token: string): AuthPayload {
+  return jwt.verify(token, env.jwtRefreshSecret) as AuthPayload;
+}
+
 export function requireAuth(
   req: AuthenticatedRequest,
   res: Response,

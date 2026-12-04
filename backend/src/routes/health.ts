@@ -8,6 +8,7 @@ router.get("/", (_req, res) => {
   res.status(200).json({
     ok: true,
     service: "ecocycle-ai-backend",
+    message: db.connected ? "Database Connected" : "Database Disconnected",
     database: db.connected ? "connected" : "disconnected",
     readyState: db.readyState,
     timestamp: new Date().toISOString(),

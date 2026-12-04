@@ -7,6 +7,7 @@ export interface IUser extends Document {
   fullName: string;
   email: string;
   passwordHash: string;
+  refreshTokenHash?: string | null;
   role: UserRole;
   phone?: string;
   zone: string;
@@ -29,6 +30,7 @@ const UserSchema = new Schema<IUser>(
       index: true,
     },
     passwordHash: { type: String, required: true, select: false },
+    refreshTokenHash: { type: String, default: null, select: false },
     role: {
       type: String,
       enum: ["customer", "recycler", "admin"],

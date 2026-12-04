@@ -1,8 +1,14 @@
+import crypto from "node:crypto";
 import type { Response } from "express";
 import { z } from "zod";
 import { User } from "../models/User.js";
 import { getDbStatus } from "../config/db.js";
-import { signAuthToken, type AuthenticatedRequest } from "../middleware/auth.js";
+import {
+  signAuthToken,
+  signRefreshToken,
+  verifyRefreshToken,
+  type AuthenticatedRequest,
+} from "../middleware/auth.js";
 
 const RegisterSchema = z.object({
   fullName: z.string().trim().min(2).max(100),
@@ -16,6 +22,34 @@ const LoginSchema = z.object({
   email: z.string().trim().email().toLowerCase(),
   password: z.string().min(6).max(128),
 });
+
+const RefreshSchema = z.object({
+  refreshToken: z.string().min(10),
+});
+
+function hashToken(token: string): string {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+function formatUser(user: {
+  _id: unknown;
+  fullName: string;
+  email: string;
+  role: string;
+  zone: string;
+  lang: string;
+  walletBalanceBdt: number;
+}) {
+  return {
+    id: user._id,
+    fullName: user.fullName,
+    email: user.email,
+    role: user.role,
+    zone: user.zone,
+    lang: user.lang,
+    walletBalanceBdt: user.walletBalanceBdt,
+  };
+}
 
 export async function register(req: AuthenticatedRequest, res: Response): Promise<void> {
   if (!getDbStatus().connected) {
@@ -45,23 +79,16 @@ export async function register(req: AuthenticatedRequest, res: Response): Promis
     zone: parsed.data.zone || "Dhanmondi 27, Dhaka",
   });
 
-  const token = signAuthToken({
-    sub: String(user._id),
-    email: user.email,
-    role: user.role,
-  });
+  const payload = { sub: String(user._id), email: user.email, role: user.role };
+  const token = signAuthToken(payload);
+  const refreshToken = signRefreshToken(payload);
+  user.refreshTokenHash = hashToken(refreshToken);
+  await user.save();
 
   res.status(201).json({
     token,
-    user: {
-      id: user._id,
-      fullName: user.fullName,
-      email: user.email,
-      role: user.role,
-      zone: user.zone,
-      lang: user.lang,
-      walletBalanceBdt: user.walletBalanceBdt,
-    },
+    refreshToken,
+    user: formatUser(user),
   });
 }
 
@@ -89,24 +116,56 @@ export async function login(req: AuthenticatedRequest, res: Response): Promise<v
     return;
   }
 
-  const token = signAuthToken({
-    sub: String(user._id),
-    email: user.email,
-    role: user.role,
-  });
+  const payload = { sub: String(user._id), email: user.email, role: user.role };
+  const token = signAuthToken(payload);
+  const refreshToken = signRefreshToken(payload);
+  user.refreshTokenHash = hashToken(refreshToken);
+  await user.save();
 
   res.json({
     token,
-    user: {
-      id: user._id,
-      fullName: user.fullName,
-      email: user.email,
-      role: user.role,
-      zone: user.zone,
-      lang: user.lang,
-      walletBalanceBdt: user.walletBalanceBdt,
-    },
+    refreshToken,
+    user: formatUser(user),
   });
+}
+
+export async function refresh(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (!getDbStatus().connected) {
+    res.status(503).json({ error: "Database is not connected." });
+    return;
+  }
+
+  const parsed = RefreshSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Valid refreshToken is required." });
+    return;
+  }
+
+  try {
+    const decoded = verifyRefreshToken(parsed.data.refreshToken);
+    const user = await User.findById(decoded.sub).select("+refreshTokenHash");
+    if (!user || user.refreshTokenHash !== hashToken(parsed.data.refreshToken)) {
+      res.status(401).json({ error: "Invalid or revoked refresh token." });
+      return;
+    }
+
+    const payload = { sub: String(user._id), email: user.email, role: user.role };
+    const token = signAuthToken(payload);
+    const newRefreshToken = signRefreshToken(payload);
+    user.refreshTokenHash = hashToken(newRefreshToken);
+    await user.save();
+
+    res.json({ token, refreshToken: newRefreshToken });
+  } catch {
+    res.status(401).json({ error: "Invalid or expired refresh token." });
+  }
+}
+
+export async function logout(req: AuthenticatedRequest, res: Response): Promise<void> {
+  if (getDbStatus().connected && req.user?.sub) {
+    await User.findByIdAndUpdate(req.user.sub, { refreshTokenHash: null });
+  }
+  res.json({ ok: true, message: "Logged out successfully." });
 }
 
 export async function getProfile(req: AuthenticatedRequest, res: Response): Promise<void> {
@@ -121,15 +180,5 @@ export async function getProfile(req: AuthenticatedRequest, res: Response): Prom
     return;
   }
 
-  res.json({
-    user: {
-      id: user._id,
-      fullName: user.fullName,
-      email: user.email,
-      role: user.role,
-      zone: user.zone,
-      lang: user.lang,
-      walletBalanceBdt: user.walletBalanceBdt,
-    },
-  });
+  res.json({ user: formatUser(user) });
 }

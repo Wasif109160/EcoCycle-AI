@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import compression from "compression";
 import helmet from "helmet";
 import morgan from "morgan";
 import rateLimit from "express-rate-limit";
@@ -10,12 +11,14 @@ import pickupsRouter from "./routes/pickups.js";
 import walletRouter from "./routes/wallet.js";
 import scanRouter from "./routes/scan.js";
 import binsRouter from "./routes/bins.js";
+import uploadRouter from "./routes/upload.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 
 export function createApp() {
   const app = express();
 
   app.use(helmet());
+  app.use(compression());
   app.use(
     cors({
       origin: (origin, callback) => {
@@ -56,6 +59,7 @@ export function createApp() {
   app.use("/api/wallet", walletRouter);
   app.use("/api/scan", scanRouter);
   app.use("/api/bins", binsRouter);
+  app.use("/api/upload", uploadRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
